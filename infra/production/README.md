@@ -17,7 +17,7 @@ In this document `itscareeros.com` is the platform host and `{slug}.itscareeros.
 
 Never paste secrets (tunnel token, `.env` contents, GitHub tokens, Paystack or Plunk keys) into chat, issues, pull requests or git.
 
-This first version covers manual deploys and rollbacks. Still to come in a follow-up PR: the deploy that starts by itself on a new tag (after a required reviewer is set on the `production` environment), the full smoke test with a dedicated smoke account, and the production Cloudflare for SaaS setup for custom domains.
+This first version covers manual deploys and rollbacks. Still to come in a follow-up PR: the deploy that starts by itself on a new tag (after a required reviewer is set on the `production` environment), and the full smoke test with a dedicated smoke account. Custom domains are set up by hand with the staging script, see "Turning on AI, email, payments and custom domains" below.
 
 ## One-time setup
 
@@ -175,7 +175,114 @@ When the disk gets tight, switch to an S3-compatible bucket at another provider 
 - `itscareeros.com` serves the platform and the marketing home page.
 - `www.itscareeros.com` redirects to the apex: in Cloudflare, **Rules -> Redirect Rules**, a rule for hostname `www.itscareeros.com` with a 301 to `https://itscareeros.com${path}` keeping the query string.
 - Organization hosts `{slug}.itscareeros.com` reach the app through the wildcard hostname on the tunnel.
-- Custom domains (Cloudflare for SaaS) follow in the next PR; until `CF_SAAS_*` are set the feature stays off.
+- Custom domains use Cloudflare for SaaS on the `itscareeros.com` zone; until `CF_SAAS_*` are set the feature stays off. Setup: "Turning on AI, email, payments and custom domains" below.
+
+## Turning on AI, email, payments and custom domains
+
+Each feature stays off while its settings are empty, and the server refuses to start when a feature is switched on with a setting missing. Edit `/opt/careeros/production/.env` on the server only; never paste a value into chat, an issue or a pull request. Do the account steps first, put every value in `.env` in one edit, then restart once (see "Apply and check" below).
+
+### 1. Platform AI (Claude)
+
+Used by resume and cover letter writing, the assistant and the AI job review in discovery, for organizations whose plan has `platform_ai` (every seeded plan has it) when the member has no key of their own.
+
+1. In the Claude Console create a key in its own workspace (for example `careeros-production`) and set a monthly spend limit on that workspace.
+2. `.env`: `ANTHROPIC_API_KEY`. Keep `CAREEROS_AI_MODEL_GENERATION="claude-sonnet-5-5"` and `CAREEROS_AI_MODEL_FAST="claude-haiku-5-5"`; a model without a price in `@careeros/ai-metering` is not metered correctly.
+
+### 2. Email (Plunk)
+
+Every email depends on this: sign-up verification, password reset, invitations, branded and per-stage emails. Until it is set, emails are only written to the app log.
+
+1. In Plunk use a project for production (not the staging one) and add the sending domain `itscareeros.com` (Settings, Domains). Create the records Plunk shows in Cloudflare DNS: the 3 DKIM `CNAME` records **DNS only (grey cloud)**, the SPF `TXT` (merge it into an existing SPF record, there must be only one) and the feedback `MX`. Add DMARC too: `TXT` on `_dmarc` with `v=DMARC1; p=none; rua=mailto:<a mailbox you read>`, and move to `p=quarantine` after a few clean weeks. Wait until Plunk shows the domain as verified.
+2. Plunk, Settings, API Keys: copy the secret key (starts with `sk_`).
+3. On the server: `openssl rand -hex 32` for the webhook secret.
+4. `.env`: `EMAIL_PROVIDER="plunk"`, `PLUNK_SECRET_KEY`, `EMAIL_FROM_ADDRESS` (for example `no-reply@itscareeros.com`, on the verified domain), `PLUNK_WEBHOOK_SECRET`. Keep `PLUNK_API_URL` at its default.
+5. In Plunk create a workflow triggered by `email.bounce` and `email.complaint` with a Webhook step to `https://itscareeros.com/api/email/webhook/plunk` and the header `x-careeros-webhook-secret: <the secret from step 3>`.
+
+### 3. Payments (Paystack, live)
+
+1. The Paystack business must be activated for live payments (compliance approved), with card and M-Pesa (mobile money) enabled as channels.
+2. Paystack dashboard, **Settings -> API Keys & Webhooks**, live mode: copy the live secret key (`sk_live_`) and public key (`pk_live_`). Set **Live Webhook URL** to `https://itscareeros.com/api/billing/webhook/paystack`. The callback URL is built by the server per payment, so the dashboard callback can stay empty. The webhook is verified with the secret key; there is no separate webhook secret.
+3. `.env`: `BILLING_PROVIDER="paystack"`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY`. Remove `BILLING_FAKE_SECRET` and never set `PAYSTACK_ALLOW_TEST_KEY`; `preflight.sh` refuses test keys.
+4. Prices come from the `plan` table (decision D2) and Paystack plans are created by the app on first checkout, so nothing else is set up in Paystack.
+
+### 4. Organization custom domains (Cloudflare for SaaS)
+
+Organization hosts (`{slug}.itscareeros.com`) already work through the wildcard. Custom domains need three things: Cloudflare for SaaS on the zone, a fallback origin, and a tunnel rule that lets unknown host names through to the app.
+
+1. Cloudflare, zone `itscareeros.com`: **SSL/TLS -> Custom Hostnames**, enable Cloudflare for SaaS (the zone needs a payment method on file; the first 100 custom hostnames are included).
+2. Pick the CNAME target customers will point at. It must **not** match `ORG_HOST_PATTERN`, so with `{slug}.itscareeros.com` any one-label name is out; use a two-label name such as `origin.saas.itscareeros.com`.
+3. Create two API tokens (**My Profile -> API Tokens**), each with exactly these permissions:
+   - `CF_SAAS_API_TOKEN`: zone `itscareeros.com`, **SSL and Certificates: Edit**. Goes in the server `.env`; the app uses it.
+   - A one-time infra token: account **Cloudflare Tunnel: Edit**, zone `itscareeros.com` **DNS: Edit**. Used only in step 5, then deleted.
+4. `.env`: `CF_SAAS_API_TOKEN`, `CF_ZONE_ID` (zone Overview page, 32 characters), `CF_SAAS_CNAME_TARGET` (the name from step 2).
+5. Run `infra/staging/cloudflare.mjs` once with the production values; it is self-contained (Node built-ins only) and a dry run unless `--apply` is given. On the server, put the settings in a temporary file `/root/cf-prod.env` (`chmod 600`):
+
+   ```sh
+   CF_STAGING_INFRA_TOKEN=<the one-time infra token>
+   CF_SAAS_API_TOKEN=<same as .env>
+   CF_ACCOUNT_ID=<account id>
+   CF_ZONE_ID=<zone id>
+   CF_TUNNEL_ID=<the production tunnel id, Zero Trust -> Networks -> Tunnels>
+   STAGING_HOST=itscareeros.com
+   ORG_HOST_PATTERN={slug}.itscareeros.com
+   CF_SAAS_CNAME_TARGET=origin.saas.itscareeros.com
+   ```
+
+   Then, from a checkout of the release tag (the `STAGING_*` names are the script's; the values are production's):
+
+   ```sh
+   run() { docker run --rm --env-file /root/cf-prod.env -v "$PWD/infra/staging:/s:ro" node:24-alpine node /s/cloudflare.mjs "$@"; }
+   run tunnel-ingress            # read the plan
+   run tunnel-ingress --apply    # itscareeros.com -> app:3000, then a catch-all -> app:3000
+   run fallback-origin           # read the plan
+   run fallback-origin --apply   # proxied CNAME for the target, then sets it as the fallback origin
+   run status                    # the fallback origin should become active
+   shred -u /root/cf-prod.env
+   ```
+
+   `tunnel-ingress` replaces the tunnel's public hostnames with the platform host plus a catch-all. The catch-all covers `www` and the organization hosts as well, and the `www` redirect rule runs at the Cloudflare edge before the tunnel. After this, do not edit the tunnel's public hostnames in the dashboard. Delete the infra token in Cloudflare when done.
+
+### Apply and check
+
+As `deploy` (or fix ownership afterwards with `chown deploy:deploy .env && chmod 600 .env`):
+
+```sh
+cd /opt/careeros/production
+./preflight.sh
+./deploy.sh "$(cat .current_tag)"      # same version, recreates the containers with the new .env
+docker compose -p careeros_production -f compose.production.yml logs --tail 100 app
+```
+
+Do not run `mark-good.sh` for a restart of the same version; it would overwrite `.previous_tag`. If the app does not become healthy, the log names the missing or wrong setting; fix `.env` and run `deploy.sh` again.
+
+Then check each feature:
+
+- **Email:** sign in to `/admin` as a platform admin, Email, Send test email: expect `Queued` and the message in your inbox. Then request a password reset for a test account.
+- **AI:** in an organization on a plan with platform AI, as a member without their own key, run an AI rewrite on a resume. The call should work and appear in the admin AI usage.
+- **Payments:** subscribe a test organization to the smallest paid option, pay with M-Pesa or card, and check that the organization's plan changes. In Paystack, **Logs** (or the transaction's webhook section) shows the webhook answered 200. Refund the payment from the Paystack dashboard afterwards.
+- **Custom domains:** add a domain you control to a test organization (organization settings, Domains), create the TXT and CNAME records it lists, and wait for the status to become active (a few minutes). Open the domain: it serves the organization's brand.
+
+## Rotating secrets
+
+Rotate a secret at once if it was ever pasted outside the server. Generate each new value on the server with `openssl rand -hex 32`, keep a copy of the old file until the restart is verified (`cp -p .env .env.before-rotation`, then `shred -u` it), and restart once with the steps in "Apply and check". Some secrets protect stored data, so read the effect before rotating:
+
+| Setting                                            | How                                                                                                                                                                                                                               | Effect                                                                                                                                                                                                                    |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TUNNEL_TOKEN`                                     | Zero Trust -> Networks -> Tunnels -> the production tunnel: refresh (rotate) its token, then put the new token in `.env`. Rotating keeps the tunnel id, its routes and DNS.                                                       | The old token stops working; the site is down from the rotation until the restart.                                                                                                                                        |
+| `POSTGRES_PASSWORD`                                | Change it in the database **first**: `docker compose -p careeros_production -f compose.production.yml exec postgres psql -U postgres -c '\password postgres'` (prompts, nothing in shell history). Then the same value in `.env`. | None for users. Changing only `.env` breaks `db_bootstrap`: the variable is read only when the volume is first created.                                                                                                   |
+| `CAREEROS_OWNER_PASSWORD`, `CAREEROS_APP_PASSWORD` | New values in `.env`, and the same values inside `DATABASE_MIGRATION_URL` and `DATABASE_URL`. `db_bootstrap` applies them on the restart.                                                                                         | None for users.                                                                                                                                                                                                           |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`         | New values in `.env`; SeaweedFS and the app both read them on the restart.                                                                                                                                                        | None; stored files stay.                                                                                                                                                                                                  |
+| `AUTH_SECRET`                                      | New value in `.env`.                                                                                                                                                                                                              | Everyone is signed out, and open verification, reset and invitation links stop working. Two-factor secrets are encrypted with it, so every user with two-factor on must turn it off and on again (an admin can reset it). |
+| `ENCRYPTION_SECRET`                                | New value in `.env`.                                                                                                                                                                                                              | Saved personal AI provider keys and web-access keys can no longer be decrypted; their owners must enter them again. Platform AI is not affected.                                                                          |
+
+To see what an `AUTH_SECRET` or `ENCRYPTION_SECRET` rotation will touch:
+
+```sh
+docker compose -p careeros_production -f compose.production.yml exec postgres psql -U postgres -c \
+  'select (select count(*) from "user") as users, (select count(*) from two_factor) as two_factor, (select count(*) from ai_providers) as ai_keys, (select count(*) from web_access_credentials) as web_keys'
+```
+
+Rotate the Cloudflare, Plunk and Paystack keys in their own dashboards if one of them leaks: create the new key, update `.env`, restart, then revoke the old key.
 
 ## Security notes
 
