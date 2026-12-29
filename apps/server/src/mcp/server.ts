@@ -68,6 +68,9 @@ export function createMcpServer(
 			`Track job applications with the application tools, starting from \`${MCP_TOOL_NAME.listApplications}\`.`,
 			`Get a short-lived PDF link with \`${MCP_TOOL_NAME.downloadResumePdf}\`; export cover letters with \`${MCP_TOOL_NAME.exportCoverLetter}\`.`,
 			`Tools named api_* expose the rest of the ${PLATFORM_DEFAULT_APP_NAME} API. Tools that involve passwords, API keys or AI provider keys return a link to finish in the app.`,
+			// CAREEROS (MCP-T01): point clients at the CareerOS tools, and say whose data they reach
+			"Find new roles with the job discovery tools (api_discovery_*) and accept a found job into the tracker with `api_discovery_jobs_accept`; reuse email templates with `api_email_templates_render`, which fills one in and sends nothing.",
+			"Every tool acts as the signed-in member inside the organization of the address you connected to. Owners and admins also get the Org Admin tools (api_org_admin_*, `api_organization_audit`, `api_ai_usage_summary`); other members are refused. Sending invitations, billing and organization settings stay in the app.",
 		].join(" "),
 	});
 

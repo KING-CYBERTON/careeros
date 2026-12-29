@@ -715,6 +715,11 @@ export const MCP_ALLOW: Record<string, string> = {
 export function mcpSyntheticPath(tool: string): string {
 	const name = tool.replace(/^api_/, "");
 	const rules: [RegExp, string][] = [
+		// CAREEROS (MCP-T01): the CareerOS tools name the same kinds as their REST routes.
+		[/^discovery_(sources|run_now|runs)/, "/discovery/sources/x"],
+		[/^discovery_jobs/, "/discovery/jobs/x"],
+		[/^org_admin_cohorts/, "/org-admin/cohorts/x"],
+		[/^email_templates/, "/email-templates/x"],
 		[/cover_letter|_letter/, "/cover-letters/x"],
 		[/documents|resume|download_resume|duplicate_resume|apply_resume_patch/, "/resumes/x"],
 		[/lane/, "/applications/lanes/x"],
