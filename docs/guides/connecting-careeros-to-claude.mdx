@@ -1,0 +1,110 @@
+---
+title: "Connecting CareerOS to Claude"
+description: "Connect Claude to your CareerOS account over MCP, and use job discovery, email templates and the Org Admin tools from a chat."
+---
+
+{/* CAREEROS (MCP-T01): CareerOS's own guide to its MCP server. The upstream guides it links to cover the shared tools. */}
+
+CareerOS runs a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server. When you connect Claude to it, Claude can work with your CareerOS account when you ask: your resumes, cover letters and application tracker, the jobs that job discovery finds for you, and your email templates. Owners and admins of an organization can also manage cohorts and members and read the organization's analytics.
+
+## Your address decides the organization
+
+The server address is your CareerOS address followed by `/mcp`. Use the address you sign in at: your organization's own CareerOS address or custom domain, for example `https://careers.example.edu/mcp`.
+
+Every tool acts as you, inside the organization of that address, and sees only what you see in the app. If you belong to two organizations, add one connection per address. A connection can't reach another member's data, and an address of an organization you don't belong to answers with an error.
+
+## Connect Claude
+
+<AccordionGroup>
+  <Accordion title="Claude (web, desktop and mobile)">
+    In Claude, open **Settings** → **Connectors**, choose **Add custom connector**, and enter your server address, such as `https://careers.example.edu/mcp`. Select **Connect**. CareerOS opens in your browser: sign in if you need to, check the name under **Connect an application** and select **Allow access**. See Anthropic's guide to [custom connectors](https://claude.com/docs/connectors/custom/remote-mcp).
+  </Accordion>
+  <Accordion title="Claude Code">
+    ```bash
+    claude mcp add --transport http careeros https://careers.example.edu/mcp
+    ```
+
+    Then run `/mcp` inside Claude Code, choose **careeros** and sign in. Add `--scope user` to use it in every project.
+
+  </Accordion>
+  <Accordion title="With an API key">
+    For a client that can't sign in through the browser, create an API key in CareerOS under **Settings** → **API keys** while you're in the organization you want, and send it in the `x-api-key` header:
+
+    ```bash
+    claude mcp add --transport http careeros https://careers.example.edu/mcp --header "x-api-key: YOUR_API_KEY"
+    ```
+
+    A key works only in the organization it was made in. Choose read-only access when Claude doesn't need to change anything, keep the key out of shared files, and revoke it in Settings if it leaks.
+
+  </Accordion>
+</AccordionGroup>
+
+Other clients connect the same way. See [Using the MCP server](/guides/using-the-mcp-server).
+
+## What Claude can do
+
+The tools for resumes, cover letters, applications, documents and Career data are described in [Using the MCP server](/guides/using-the-mcp-server) and [Managing applications with MCP](/guides/managing-applications-with-mcp). CareerOS adds these.
+
+| Tools                                                                                                                  | Who can use them                          | What they do                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api_discovery_sources_*`, `api_discovery_run_now`, `api_discovery_runs_list`                                          | Members whose plan includes job discovery | Read and change your discovery automations, start a run and read past runs. A run reads public job boards and may use your organization's AI credits. |
+| `api_discovery_jobs_list`, `api_discovery_jobs_get`                                                                    | Members whose plan includes job discovery | Read the jobs discovery found for you.                                                                                                                |
+| `api_discovery_jobs_accept`, `api_discovery_jobs_dismiss`                                                              | Members whose plan includes job discovery | Add a found job to your tracker, or dismiss it so it doesn't come back.                                                                               |
+| `api_email_templates_list`, `_create`, `_update`, `_archive`                                                           | Every member                              | Manage your own email templates and read your organization's defaults.                                                                                |
+| `api_email_templates_render`                                                                                           | Every member                              | Fill a template in from one of your applications. It returns the text and sends nothing.                                                              |
+| `api_organization_entitlements`, `api_organization_my_cohort`                                                          | Every member                              | Read your organization's plan and features, and your cohort.                                                                                          |
+| `api_email_templates_org_create`, `_org_update`, `_org_archive`                                                        | Owners and admins                         | Manage the template defaults every member sees.                                                                                                       |
+| `api_org_admin_cohorts_*`, `api_org_admin_members_*`                                                                   | Owners and admins                         | Read and manage cohorts, list members and move them between cohorts.                                                                                  |
+| `api_org_admin_invitations_dry_run`                                                                                    | Owners and admins                         | Check an invitation CSV row by row. It sends nothing.                                                                                                 |
+| `api_org_admin_analytics_summary`, `api_org_admin_analytics_members`, `api_organization_audit`, `api_ai_usage_summary` | Owners and admins                         | Read the organization's analytics, audit log and AI usage.                                                                                            |
+
+Members who aren't owners or admins get a "not allowed" answer from the Org Admin tools, the same as in the app.
+
+### What stays in the app
+
+Some things are done only in your browser, so nobody can do them through a chat by mistake:
+
+- **Sending invitations.** `api_org_admin_invitations_confirm` returns a link to **Settings** → **Members & invites**, where you upload the CSV under **Invite from a CSV file** and send it.
+- **Billing**, **branding**, **organization settings** and **custom domains**.
+- **Passwords, API keys and AI provider keys.** Those tools return a link instead.
+- **Your private application profile**, which is never shown to an AI client.
+
+## Prompts to try
+
+```text
+Show me the new jobs CareerOS found for me this week, best match first. Don't accept any yet.
+```
+
+```text
+Add the top two of those jobs to my tracker.
+```
+
+```text
+Fill in my thank-you email template for the Northwind Games application so I can copy it.
+```
+
+For owners and admins:
+
+```text
+How many members of the Spring 2027 cohort created an application in the last 30 days?
+```
+
+```text
+Check this invitation CSV and tell me which rows would fail. Don't send anything.
+```
+
+## Suggested instructions for Claude
+
+```text
+Use CareerOS through MCP. Read before you write: list applications, discovery jobs or cohorts before changing them. Ask me before accepting or dismissing discovered jobs, deleting a discovery automation, moving members between cohorts or changing organization template defaults. Never describe a filled-in email template as sent.
+```
+
+## Troubleshooting
+
+| Problem                                                          | What to do                                                                                                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| "No organization answers on this address"                        | Check the address. Use the one you sign in at, followed by `/mcp`.                                                            |
+| "This credential cannot act in the organization of this address" | You aren't a member there, or the API key belongs to another organization. Connect with the address of your own organization. |
+| The discovery tools are refused for your plan                    | Your organization's plan doesn't include job discovery. Ask your organization's admin.                                        |
+| The Org Admin tools answer "not allowed"                         | Only owners and admins can use them.                                                                                          |
+| A write answers that the credential needs `api:write`            | Your API key is read-only. Create one with write access, or connect through the browser instead.                              |

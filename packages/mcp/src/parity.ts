@@ -17,6 +17,8 @@ import {
 	WRITE_IDEMPOTENT,
 	WRITE_NON_IDEMPOTENT,
 } from "./annotations";
+// CAREEROS (MCP-T01): CareerOS features join the allowlist from their own file
+import { CAREEROS_HANDOFFS, CAREEROS_PARITY_PROCEDURES } from "./careeros-tools";
 import { fileInputSchema, toWireObjectSchema, wireJsonSchema } from "./contracts";
 import { readMcpFile } from "./files";
 import { getClientCall, json, withErrorHandling } from "./results";
@@ -127,6 +129,8 @@ const PARITY_PROCEDURES: Record<string, [AnyProcedure, BehaviorAnnotations]> = {
 	"rest.matchResume": [restAliases.matchResume, READ_IDEMPOTENT],
 	"rest.importResumeFile": [restAliases.importResumeFile, WRITE_NON_IDEMPOTENT],
 	"rest.fileUpload": [restAliases.fileUpload, WRITE_EXTERNAL],
+	// CAREEROS (MCP-T01): job discovery, email templates, organization and Org Admin tools
+	...CAREEROS_PARITY_PROCEDURES,
 };
 
 function parityToolName(path: string): string {
@@ -178,6 +182,8 @@ const HANDOFFS: Record<string, Handoff> = {
 		}),
 		url: ({ username, slug }) => `/${encodeURIComponent(username ?? "")}/${encodeURIComponent(slug ?? "")}`,
 	},
+	// CAREEROS (MCP-T01): sending invitations emails people, so it is finished in the browser
+	...CAREEROS_HANDOFFS,
 };
 const handoffOutputSchema = z.object({ url: z.url(), action: z.string(), requiresBrowser: z.literal(true) });
 // Its output carries no `action`, so it is registered on its own.
