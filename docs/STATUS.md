@@ -114,6 +114,7 @@ All Phase 2 tasks are merged. P2-C03 (from exit review M1, [spec](plans/cicd/P2-
 | P5-C01  | [plans/P5-C01-extension-packaging.md](plans/P5-C01-extension-packaging.md)             | **Merged** · [review](reviews/P5-T03-review-1.md)                                            | [#94](https://github.com/KING-CYBERTON/careeros/pull/94)   |
 | P6-T01  | [plans/P6-T01-legal-pages.md](plans/P6-T01-legal-pages.md)                             | **Merged** · [review](reviews/P6-T01-review-1.md)                                            | [#73](https://github.com/KING-CYBERTON/careeros/pull/73)   |
 | P6-T02a | [plans/P6-T02a-email-flag-fix.md](plans/P6-T02a-email-flag-fix.md)                     | **Merged** (#106)                                                                            |                                                            |
+| P6-T03  | [plans/P6-T03-posthog-analytics.md](plans/P6-T03-posthog-analytics.md)                 | **In review** (draft PR)                                                                     |                                                            |
 
 ### Waiting on Stephen (Phase 3 and go-to-market)
 

@@ -56,11 +56,15 @@ catalog:
   "@resvg/resvg-wasm": ^2.6.2
   htmlparser2: 12.0.0
   mdast-util-from-markdown: 2.1.0
+  # CAREEROS (P6-T03): product analytics in the web app.
+  posthog-js: ^1.467.18
 allowBuilds:
   esbuild: true
   lefthook: true
   sharp: true
   workerd: true
+  # CAREEROS (P6-T03): posthog-js pulls in core-js, whose install script only prints a notice.
+  core-js: false
 minimumReleaseAge: 0
 overrides:
   # Keep plugin imports on the same Vite and Vitest instances as Vite+.

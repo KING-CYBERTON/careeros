@@ -23,6 +23,8 @@ import { isAppSectionPath } from "@reactive-resume/utils/app-paths";
 import { isRTL } from "@reactive-resume/utils/locale";
 import { BreakpointIndicator } from "@/components/layout/breakpoint-indicator";
 import { DialogManager } from "@/dialogs/manager";
+// CAREEROS (P6-T03): PostHog product analytics, off unless the server sends a project key
+import { useAnalytics } from "@/features/analytics/use-analytics";
 import { CommandPalette } from "@/features/command-palette";
 import { useDocumentWebMcpTools } from "@/features/documents/webmcp";
 // CAREEROS (P3-T07): the support-session banner, on every page of an impersonated session
@@ -69,8 +71,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
-	const { theme, locale, queryClient, session } = Route.useRouteContext();
+	const { theme, locale, queryClient, session, flags } = Route.useRouteContext();
 	const dir = isRTL(locale) ? "rtl" : "ltr";
+
+	// CAREEROS (P6-T03): page views, sign-ins and the signed-in account for PostHog
+	useAnalytics(flags.analytics, session);
 
 	// WebMCP: browser agents can list and open the signed-in user's documents from any page.
 	useDocumentWebMcpTools(session !== null);
