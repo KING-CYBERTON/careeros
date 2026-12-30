@@ -142,6 +142,10 @@ export const env = createEnv({
 		CUSTOM_DOMAIN_PROVIDER_SECRET: z.string().min(32).optional(),
 		// OlaCV API token: with FLAG_OLACV_SUGGESTION, Share checks which .cv names are free before suggesting one.
 		OLACV_API_KEY: z.string().trim().min(1).optional(),
+		// CAREEROS (P6-T03): PostHog product analytics. The project key is a public key (phc_...) that the browser uses;
+		// leave it unset to turn analytics off. The host is the project's region, https://us.i.posthog.com by default.
+		POSTHOG_KEY: z.string().trim().min(1).optional(),
+		POSTHOG_HOST: z.url({ protocol: /^https$/ }).default("https://us.i.posthog.com"),
 		SERVER_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
 		TRUSTED_PROXIES: commaList(
 			z.string().refine((range) => {

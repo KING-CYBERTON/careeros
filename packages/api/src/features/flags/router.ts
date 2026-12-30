@@ -15,6 +15,8 @@ export type FeatureFlags = {
 	aliasUrl?: string | undefined;
 	customDomains?: boolean;
 	olacvSuggestion?: boolean;
+	// CAREEROS (P6-T03): PostHog settings for the browser, present only when POSTHOG_KEY is set.
+	analytics?: { posthogKey: string; posthogHost: string } | undefined;
 };
 
 export const flagsRouter = {
@@ -50,6 +52,14 @@ export const flagsRouter = {
 				olacvSuggestion: z
 					.boolean()
 					.describe("Whether accounts without a custom domain see a suggestion to register one at OlaCV."),
+				// CAREEROS (P6-T03): product analytics settings; absent when analytics is off.
+				analytics: z
+					.object({
+						posthogKey: z.string().describe("The PostHog project key, a public key the browser sends events with."),
+						posthogHost: z.string().describe("The PostHog address events go to."),
+					})
+					.optional()
+					.describe("Product analytics settings for the browser, present only when analytics is turned on."),
 			}),
 		)
 		.handler(() => ({
@@ -63,5 +73,9 @@ export const flagsRouter = {
 			...(env.APP_ALIAS_URL ? { aliasUrl: new URL(env.APP_ALIAS_URL).origin } : {}),
 			customDomains: isCustomDomainsEnabled(),
 			olacvSuggestion: env.FLAG_OLACV_SUGGESTION,
+			// CAREEROS (P6-T03): PostHog is on only when its project key is set.
+			...(env.POSTHOG_KEY
+				? { analytics: { posthogKey: env.POSTHOG_KEY, posthogHost: new URL(env.POSTHOG_HOST).origin } }
+				: {}),
 		})),
 };

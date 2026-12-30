@@ -74846,6 +74846,24 @@
 										"olacvSuggestion": {
 											"type": "boolean",
 											"description": "Whether accounts without a custom domain see a suggestion to register one at OlaCV."
+										},
+										"analytics": {
+											"type": "object",
+											"properties": {
+												"posthogKey": {
+													"type": "string",
+													"description": "The PostHog project key, a public key the browser sends events with."
+												},
+												"posthogHost": {
+													"type": "string",
+													"description": "The PostHog address events go to."
+												}
+											},
+											"required": [
+												"posthogKey",
+												"posthogHost"
+											],
+											"description": "Product analytics settings for the browser, present only when analytics is turned on."
 										}
 									},
 									"required": [
